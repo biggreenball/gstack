@@ -269,24 +269,37 @@ describe('Round-2 finding 1: extension applyStyle blocks dangerous CSS values', 
   });
 });
 
-// ─── Round-2 finding 2: snapshot.ts annotated path uses realpathSync ────────
+// ─── Round-2 finding 2: snapshot.ts annotated path is symlink-safe ──────────
 
-describe('Round-2 finding 2: snapshot.ts annotated path uses realpathSync', () => {
-  it('snapshot.ts annotated screenshot section contains realpathSync', () => {
-    // Slice the annotated screenshot block from the source
+describe('Round-2 finding 2: snapshot.ts annotated path is symlink-safe', () => {
+  // This finding originally pinned an INLINE realpathSync + [TEMP_DIR, process.cwd()].map
+  // block inside snapshot.ts. That duplicated copy drifted from path-security.ts — it
+  // never gained the projects-dir write allowlist or the dangling-symlink rejection — so
+  // validation was centralized into validateOutputPath. The security PROPERTY is
+  // unchanged and still pinned below; only its location moved.
+
+  it('snapshot.ts annotated screenshot section validates its output path', () => {
     const annotateStart = SNAPSHOT_SRC.indexOf('opts.annotate');
     expect(annotateStart).toBeGreaterThan(-1);
     const annotateBlock = SNAPSHOT_SRC.slice(annotateStart, annotateStart + 2000);
-    expect(annotateBlock).toContain('realpathSync');
+    expect(annotateBlock).toContain('validateOutputPath');
   });
 
-  it('snapshot.ts annotated path validation resolves safe dirs with realpathSync', () => {
-    const annotateStart = SNAPSHOT_SRC.indexOf('opts.annotate');
-    const annotateBlock = SNAPSHOT_SRC.slice(annotateStart, annotateStart + 2000);
-    // safeDirs array must be built with .map() that calls realpathSync
-    // Pattern: [TEMP_DIR, process.cwd()].map(...realpathSync...)
-    expect(annotateBlock).toContain('[TEMP_DIR, process.cwd()].map');
-    expect(annotateBlock).toContain('realpathSync');
+  it('snapshot.ts heatmap section validates its output path too', () => {
+    const heatmapStart = SNAPSHOT_SRC.indexOf('opts.heatmap');
+    expect(heatmapStart).toBeGreaterThan(-1);
+    const heatmapBlock = SNAPSHOT_SRC.slice(heatmapStart, heatmapStart + 2000);
+    expect(heatmapBlock).toContain('validateOutputPath');
+  });
+
+  it('snapshot.ts keeps NO second copy of the safe-dir list', () => {
+    // A re-introduced inline list is the exact drift this centralization removed.
+    expect(SNAPSHOT_SRC).not.toContain('[TEMP_DIR, process.cwd()].map');
+  });
+
+  it('the delegated validator still resolves symlinks (the original property)', () => {
+    expect(PATH_SECURITY_SRC).toContain('realpathSync');
+    expect(PATH_SECURITY_SRC).toContain('lstatSync');
   });
 });
 
