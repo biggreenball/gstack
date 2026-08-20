@@ -336,9 +336,35 @@ export const TUNNEL_COMMANDS = new Set<string>([
  */
 export function canDispatchOverTunnel(command: string | undefined | null, args?: string[]): boolean {
   if (typeof command !== 'string' || command.length === 0) return false;
-  if (Array.isArray(args) && hasOutArg(args)) return false;
   const cmd = canonicalizeCommand(command);
+  if (Array.isArray(args) && (hasOutArg(args) || hasChosenPathWriteTarget(cmd, args))) return false;
   return TUNNEL_COMMANDS.has(cmd);
+}
+
+/**
+ * True iff a tunnel-eligible command carries a CALLER-CHOSEN disk-write path.
+ * `hasOutArg` only catches `--out`, but `screenshot <path>` takes its output
+ * PATH positionally and `snapshot -o <path>` via a short flag, so both slipped
+ * the tunnel gate and let a paired remote agent write bytes to a chosen location
+ * on the daemon host. Tunnel captures must use `--base64` or the fixed default
+ * temp path; an explicit output target routes to a local disk WRITE and is
+ * denied over the tunnel. A positional selector (./#/@/[ prefix) is NOT a path.
+ */
+function hasChosenPathWriteTarget(cmd: string, args: string[]): boolean {
+  if (cmd === 'snapshot') {
+    return args.some(a => a === '-o' || a === '--output' || a.startsWith('--output='));
+  }
+  if (cmd === 'screenshot') {
+    const flagTakesValue = new Set(['--selector', '--clip']);
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if (flagTakesValue.has(a)) { i++; continue; }
+      if (a.startsWith('--')) continue;      // boolean flag (--base64, --viewport)
+      if (/^[.#@[]/.test(a)) continue;       // positional selector, not a path
+      return true;                            // positional output path
+    }
+  }
+  return false;
 }
 
 /**
@@ -1007,7 +1033,9 @@ async function handleCommandInternalImpl(
     // `--out` writes the evaluate result to local disk, which is a WRITE
     // capability distinct from the JS-exec (admin) capability js/eval need.
     // Require write scope so an admin-but-not-write token can't write files.
-    if (hasOutArg(args) && !tokenInfo.scopes.includes('write')) {
+    // A chosen-path `screenshot <path>` / `snapshot -o <path>` is equally a disk
+    // write, so it needs write scope too (hasOutArg alone missed the positional form).
+    if ((hasOutArg(args) || hasChosenPathWriteTarget(canonicalizeCommand(command), args)) && !tokenInfo.scopes.includes('write')) {
       return {
         status: 403, json: true,
         result: JSON.stringify({

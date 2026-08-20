@@ -127,3 +127,42 @@ describe('canDispatchOverTunnel — --out writes are never tunnel-dispatchable',
     expect(canDispatchOverTunnel('eval', ['/tmp/x.js', '--output', '/tmp/o'])).toBe(true);
   });
 });
+
+describe('canDispatchOverTunnel — chosen-path screenshot/snapshot writes are not tunnel-dispatchable', () => {
+  // screenshot takes its output PATH positionally and snapshot via -o, so neither
+  // trips hasOutArg. Both let a paired remote agent write bytes to a chosen location
+  // on the daemon host. Tunnel captures must use --base64 or the default temp path.
+  test('screenshot with a positional output path is rejected', () => {
+    expect(canDispatchOverTunnel('screenshot', ['/tmp/evil.png'])).toBe(false);
+    expect(canDispatchOverTunnel('screenshot', ['out.png'])).toBe(false);
+  });
+
+  test('screenshot --base64 (no chosen path) still dispatches', () => {
+    expect(canDispatchOverTunnel('screenshot', ['--base64'])).toBe(true);
+    expect(canDispatchOverTunnel('screenshot', [])).toBe(true);
+    expect(canDispatchOverTunnel('screenshot')).toBe(true);
+  });
+
+  test('screenshot with a positional SELECTOR (not a path) still dispatches', () => {
+    expect(canDispatchOverTunnel('screenshot', ['@e3'])).toBe(true);
+    expect(canDispatchOverTunnel('screenshot', ['#main'])).toBe(true);
+    expect(canDispatchOverTunnel('screenshot', ['.card'])).toBe(true);
+  });
+
+  test('screenshot --selector <css> --base64 does not misread the selector value as a path', () => {
+    expect(canDispatchOverTunnel('screenshot', ['--selector', 'div.foo', '--base64'])).toBe(true);
+    // but a real path after the flag value is still caught
+    expect(canDispatchOverTunnel('screenshot', ['--selector', 'div.foo', '/tmp/x.png'])).toBe(false);
+  });
+
+  test('snapshot -o / --output writes to a chosen path are rejected', () => {
+    expect(canDispatchOverTunnel('snapshot', ['-i', '-o', '/tmp/x.png'])).toBe(false);
+    expect(canDispatchOverTunnel('snapshot', ['--output', '/tmp/x.png'])).toBe(false);
+    expect(canDispatchOverTunnel('snapshot', ['--output=/tmp/x.png'])).toBe(false);
+  });
+
+  test('bare snapshot (no output target) still dispatches', () => {
+    expect(canDispatchOverTunnel('snapshot', ['-i'])).toBe(true);
+    expect(canDispatchOverTunnel('snapshot')).toBe(true);
+  });
+});
