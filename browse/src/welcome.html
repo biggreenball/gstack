@@ -18,13 +18,16 @@
     --border: #262626;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { height: 100%; overflow: hidden; }
+  html { height: 100%; }
   body {
+    min-height: 100%;
+    overflow-y: auto;      /* scroll instead of clip when content exceeds the viewport */
     background: var(--base);
     color: #e4e4e7;
     font-family: 'DM Sans', sans-serif;
     display: flex;
-    align-items: center;
+    align-items: center;    /* inert once .page has margin-block:auto; kept so the
+                               intent is legible — do not delete the auto margins */
     justify-content: center;
   }
   body::after {
@@ -37,12 +40,14 @@
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     background-size: 128px 128px;
   }
-  .page { width: 100%; max-width: 1060px; padding: 0 40px; }
+  /* margin-block:auto centers when content fits and top-anchors (scrollable) when
+     it overflows — overrides body's align-items:center per flexbox auto-margin rules. */
+  .page { width: 100%; max-width: 1060px; padding: 28px 40px; margin-block: auto; }
 
   /* Sidebar prompt — points RIGHT toward where sidebar opens */
   .sidebar-prompt {
     position: fixed;
-    top: 80px;
+    top: 24px;
     right: 20px;
     z-index: 100;
     display: flex;
@@ -57,34 +62,64 @@
     font-weight: 600;
     padding: 10px 16px;
     border-radius: 10px;
-    max-width: 220px;
+    max-width: 240px;
     text-align: left;
     line-height: 1.4;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
   }
+  .prompt-dismiss {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: -4px -6px -4px 0;
+    border: none;
+    background: transparent;
+    color: #000;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+  .prompt-dismiss:hover { background: rgba(0,0,0,0.12); }
   .sidebar-prompt .arrow-right {
     font-size: 28px;
     color: var(--amber-500);
-    animation: nudge 1.5s ease-in-out infinite;
   }
-  @keyframes nudge {
-    0%, 100% { transform: translateX(0); }
-    50% { transform: translateX(6px); }
+  @media (prefers-reduced-motion: no-preference) {
+    .sidebar-prompt .arrow-right { animation: nudge 1.5s ease-in-out infinite; }
+    @keyframes nudge {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(6px); }
+    }
   }
-  .sidebar-prompt.hidden { opacity: 0; pointer-events: none; }
+  /* visibility:hidden also drops the dismissed hint from the accessibility tree */
+  .sidebar-prompt.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 300ms ease-out, visibility 0s linear 300ms;
+  }
 
   /* Hero */
   .hero { margin-bottom: 36px; }
   .logo-row { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 10px; }
   .logo-dot {
     width: 10px; height: 10px; border-radius: 50%; background: var(--amber-500);
-    animation: pulse 2s ease-in-out infinite;
   }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(245,158,11,0.4); }
-    50% { opacity: 0.8; box-shadow: 0 0 0 6px rgba(245,158,11,0); }
+  @media (prefers-reduced-motion: no-preference) {
+    .logo-dot { animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(245,158,11,0.4); }
+      50% { opacity: 0.8; box-shadow: 0 0 0 6px rgba(245,158,11,0); }
+    }
   }
   .logo-text { font-family: 'Satoshi', sans-serif; font-weight: 900; font-size: 28px; color: #fff; letter-spacing: -0.5px; }
-  .tagline { font-size: 15px; color: var(--zinc-400); max-width: 560px; line-height: 1.6; }
+  .tagline { font-size: 16px; color: var(--zinc-400); max-width: 560px; line-height: 1.6; }
 
   /* Feature cards — 3 columns for 6 cards */
   .features { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 28px; }
@@ -97,11 +132,11 @@
   .feat-title {
     font-family: 'Satoshi', sans-serif;
     font-weight: 700;
-    font-size: 15px;
+    font-size: 16px;
     color: #fff;
     margin-bottom: 6px;
   }
-  .feat p { font-size: 13px; color: var(--zinc-400); line-height: 1.5; }
+  .feat p { font-size: 14px; color: var(--zinc-400); line-height: 1.5; }
   .feat .hl { color: #e4e4e7; font-weight: 500; }
   .feat code {
     font-family: 'JetBrains Mono', monospace;
@@ -122,6 +157,8 @@
   }
   .try-title {
     font-family: 'JetBrains Mono', monospace;
+    font-weight: 400;   /* JetBrains Mono ships 400/500 only — pin it so the <h2> promotion
+                           doesn't synthesize a faux-bold weight the font can't render */
     font-size: 12px;
     color: var(--amber-400);
     text-transform: uppercase;
@@ -130,7 +167,7 @@
   }
   .try-items { display: flex; flex-direction: column; gap: 8px; }
   .try-item {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--zinc-400);
     line-height: 1.5;
     padding-left: 16px;
@@ -151,64 +188,86 @@
   /* Footer */
   .footer {}
   .footer p { font-size: 12px; color: var(--zinc-600); }
-  .footer a { color: var(--zinc-400); text-decoration: none; }
+  /* inline-block + padding gives a >=24px WCAG 2.5.8 hit target; negative margins
+     keep zero visual shift; underline distinguishes the links by more than color (1.4.1) */
+  .footer a {
+    color: var(--zinc-400);
+    text-decoration: underline;
+    display: inline-block;
+    padding: 6px 2px;
+    margin: -6px -2px;
+  }
   .footer a:hover { color: var(--amber-400); }
 
   @media (max-width: 900px) {
     .features { grid-template-columns: 1fr 1fr; }
   }
+  /* Narrow OR short viewports: the callout leaves fixed positioning and flows above
+     the hero so it can never occlude a card; the arrow points at browser chrome that
+     is no longer "to the right", so it's hidden. display:none collapses the layout
+     box when dismissed (opacity alone would leave a gap in flow). */
+  @media (max-width: 900px), (max-height: 640px) {
+    .sidebar-prompt {
+      position: static;
+      margin-bottom: 16px;
+      max-width: 100%;
+    }
+    .sidebar-prompt .arrow-right { display: none; }
+    .sidebar-prompt.hidden { display: none; }
+  }
   @media (max-width: 600px) {
     .features { grid-template-columns: 1fr; }
-    html, body { overflow: auto; }
-    .sidebar-prompt { right: 40px; }
   }
 </style>
 </head>
 <body>
 
-<div class="sidebar-prompt" id="sidebar-prompt">
-  <div class="bubble">Open the sidebar to get started. Click the puzzle piece icon in the toolbar, then pin gstack browse.</div>
-  <span class="arrow-right">&#x2192;</span>
-</div>
-
 <div class="page">
+  <div class="sidebar-prompt" id="sidebar-prompt">
+    <div class="bubble">
+      <span>Open the sidebar to get started. Click the puzzle piece icon in the toolbar, then pin gstack browse.</span>
+      <button type="button" class="prompt-dismiss" id="prompt-dismiss" aria-label="Dismiss setup hint">&times;</button>
+    </div>
+    <span class="arrow-right" aria-hidden="true">&#x2192;</span>
+  </div>
+
   <header class="hero">
     <div class="logo-row">
       <div class="logo-dot"></div>
-      <span class="logo-text">GStack Browser</span>
+      <h1 class="logo-text">GStack Browser</h1>
     </div>
     <p class="tagline">This browser is connected to your Claude Code session. The sidebar is your co-pilot: it can control this window, read pages, edit CSS, and pass everything back to your terminal.</p>
   </header>
 
   <div class="features">
     <div class="feat">
-      <div class="feat-title">Talk to the sidebar</div>
+      <h2 class="feat-title">Talk to the sidebar</h2>
       <p>The sidebar chat is a Claude instance that <span class="hl">controls this browser</span>. Say "go to my app and check if login works" and watch it navigate, click, fill forms, and report back.</p>
     </div>
     <div class="feat">
-      <div class="feat-title">Or use your main agent</div>
+      <h2 class="feat-title">Or use your main agent</h2>
       <p>Your Claude Code terminal <span class="hl">also controls this browser</span>. Run <code>/qa</code>, <code>/design-review</code>, or any skill and watch every action happen here. Two agents, one browser.</p>
     </div>
     <div class="feat">
-      <div class="feat-title">Import your cookies</div>
+      <h2 class="feat-title">Import your cookies</h2>
       <p>Click <span class="hl">🍪 Cookies</span> in the sidebar to import login sessions from Chrome, Arc, or Brave. Browse authenticated pages <span class="hl">without logging in again</span>.</p>
     </div>
     <div class="feat">
-      <div class="feat-title">Clean up any page</div>
+      <h2 class="feat-title">Clean up any page</h2>
       <p>Click <span class="hl">Cleanup</span> in the sidebar. AI identifies overlays, paywalls, cookie banners, and clutter, then <span class="hl">removes them</span>. Articles become readable.</p>
     </div>
     <div class="feat">
-      <div class="feat-title">Smart screenshots</div>
+      <h2 class="feat-title">Smart screenshots</h2>
       <p>The <span class="hl">Screenshot</span> button captures a cleaned screenshot and sends it to your Claude Code session as context. "What's wrong with this page?" now has a visual answer.</p>
     </div>
     <div class="feat">
-      <div class="feat-title">Modify any page</div>
+      <h2 class="feat-title">Modify any page</h2>
       <p>The sidebar can <span class="hl">edit CSS and DOM</span> on any page. "Make the header sticky" or "change the font to Inter." Changes happen live, reported back to your terminal.</p>
     </div>
   </div>
 
   <div class="try-strip">
-    <div class="try-title">Try it now</div>
+    <h2 class="try-title">Try it now</h2>
     <div class="try-items">
       <div class="try-item">Open the sidebar and type: <span class="hl">"Go to news.ycombinator.com, open the top story, clean up the article, and summarize the key points back to my terminal"</span></div>
       <div class="try-item">On any article page, click <span class="hl">Cleanup</span> to strip away the noise</div>
@@ -224,14 +283,28 @@
 </div>
 
 <script>
-// Hide sidebar prompt ONLY when the sidebar is actually opened.
-// The content script dispatches 'gstack-extension-ready' when it receives
-// a 'sidebarOpened' message from the side panel (via background.js).
-// This means the arrow stays visible until the user actually opens the sidebar.
-document.addEventListener('gstack-extension-ready', () => {
-  const prompt = document.getElementById('sidebar-prompt');
-  if (prompt) prompt.classList.add('hidden');
-});
+(function () {
+  var prompt = document.getElementById('sidebar-prompt');
+  var DISMISS_KEY = 'gstack-prompt-dismissed';
+
+  function hide() { if (prompt) prompt.classList.add('hidden'); }
+
+  // A MANUAL dismiss is a stated preference — persist it so terminal-first users
+  // (who drive from the main agent and never open the sidebar) don't see the hint
+  // on every launch. Auto-hide stays session-only.
+  try { if (localStorage.getItem(DISMISS_KEY)) hide(); } catch (e) {}
+
+  var dismissBtn = document.getElementById('prompt-dismiss');
+  if (dismissBtn) dismissBtn.addEventListener('click', function () {
+    hide();
+    try { localStorage.setItem(DISMISS_KEY, '1'); } catch (e) {}
+  });
+
+  // Hide ONLY when the sidebar is actually opened. The content script dispatches
+  // 'gstack-extension-ready' when it receives a 'sidebarOpened' message from the
+  // side panel (via background.js). Session-only — not persisted.
+  document.addEventListener('gstack-extension-ready', hide);
+})();
 </script>
 </body>
 </html>
